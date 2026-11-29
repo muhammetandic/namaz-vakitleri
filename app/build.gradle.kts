@@ -5,6 +5,24 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+// Release imzalama yalnızca ortam değişkenleri verildiğinde etkinleşir.
+// CI bu değerleri repo secret'larından geçirir; yerel derleme imzasız kalır.
+val releaseStoreFile = providers.environmentVariable("RELEASE_STORE_FILE").orNull
+val releaseStorePassword = providers.environmentVariable("RELEASE_STORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("RELEASE_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("RELEASE_KEY_PASSWORD").orNull
+val hasReleaseSigning = listOf(
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+).all { !it.isNullOrBlank() }
+
+// Sürüm bilgisi release etiketinden gelir (-PversionName / -PversionCode).
+// Verilmezse yerel varsayılanlar kullanılır.
+val releaseVersionName = providers.gradleProperty("versionName").orNull
+val releaseVersionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull()
+
 android {
     namespace = "com.anttech.prayertimes"
     compileSdk = 37
@@ -13,10 +31,21 @@ android {
         applicationId = "com.anttech.prayertimes"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = releaseVersionCode ?: 1
+        versionName = releaseVersionName ?: "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -27,6 +56,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
     compileOptions {
