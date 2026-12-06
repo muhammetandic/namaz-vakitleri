@@ -19,6 +19,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,7 +45,7 @@ class TimesViewModel @Inject constructor(
     private val widgetUpdater: WidgetUpdater,
     private val displayPreferences: DisplayPreferencesRepository,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
-    private val uiEffects: UiEffectsCoordinator = UiEffectsCoordinator()
+    private val uiEffects: UiEffectsCoordinator
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TimesUiState())
@@ -254,6 +255,16 @@ class TimesViewModel @Inject constructor(
                 countdown = countdown,
                 keraha = keraha
             )
+        }
+    }
+
+    /** Her saniye geri sayım ve keraha durumunu yeniden hesaplar; ViewModel temizlenince durur. */
+    fun startTicker() {
+        viewModelScope.launch {
+            while (true) {
+                delay(1_000L)
+                updateCountdownAndKeraha()
+            }
         }
     }
 

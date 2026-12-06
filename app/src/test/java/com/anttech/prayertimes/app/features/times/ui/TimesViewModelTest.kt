@@ -86,7 +86,8 @@ class TimesViewModelTest {
             geocoderHelper = geocoderHelper,
             widgetUpdater = widgetUpdater,
             displayPreferences = displayPreferences,
-            ioDispatcher = testDispatcher
+            ioDispatcher = testDispatcher,
+            uiEffects = UiEffectsCoordinator()
         )
 
         viewModel.uiState.test {
@@ -121,7 +122,8 @@ class TimesViewModelTest {
             geocoderHelper = geocoderHelper,
             widgetUpdater = widgetUpdater,
             displayPreferences = displayPreferences,
-            ioDispatcher = testDispatcher
+            ioDispatcher = testDispatcher,
+            uiEffects = UiEffectsCoordinator()
         )
 
         viewModel.sendIntent(TimesIntent.LoadTimes("İstanbul"))
@@ -144,7 +146,8 @@ class TimesViewModelTest {
             geocoderHelper = geocoderHelper,
             widgetUpdater = widgetUpdater,
             displayPreferences = displayPreferences,
-            ioDispatcher = testDispatcher
+            ioDispatcher = testDispatcher,
+            uiEffects = UiEffectsCoordinator()
         )
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -180,7 +183,8 @@ class TimesViewModelTest {
             geocoderHelper = geocoderHelper,
             widgetUpdater = widgetUpdater,
             displayPreferences = displayPreferences,
-            ioDispatcher = testDispatcher
+            ioDispatcher = testDispatcher,
+            uiEffects = UiEffectsCoordinator()
         )
 
         viewModel.uiState.test {
@@ -212,7 +216,8 @@ class TimesViewModelTest {
             geocoderHelper = geocoderHelper,
             widgetUpdater = widgetUpdater,
             displayPreferences = displayPreferences,
-            ioDispatcher = testDispatcher
+            ioDispatcher = testDispatcher,
+            uiEffects = UiEffectsCoordinator()
         )
 
         viewModel.uiState.test {
@@ -243,7 +248,8 @@ class TimesViewModelTest {
             geocoderHelper = geocoderHelper,
             widgetUpdater = widgetUpdater,
             displayPreferences = displayPreferences,
-            ioDispatcher = testDispatcher
+            ioDispatcher = testDispatcher,
+            uiEffects = UiEffectsCoordinator()
         )
 
         viewModel.uiState.test {
@@ -274,7 +280,8 @@ class TimesViewModelTest {
             geocoderHelper = geocoderHelper,
             widgetUpdater = widgetUpdater,
             displayPreferences = displayPreferences,
-            ioDispatcher = testDispatcher
+            ioDispatcher = testDispatcher,
+            uiEffects = UiEffectsCoordinator()
         )
 
         viewModel.uiState.test {
@@ -309,7 +316,8 @@ class TimesViewModelTest {
             geocoderHelper = geocoderHelper,
             widgetUpdater = widgetUpdater,
             displayPreferences = displayPreferences,
-            ioDispatcher = testDispatcher
+            ioDispatcher = testDispatcher,
+            uiEffects = UiEffectsCoordinator()
         )
 
         viewModel.uiState.test {
@@ -343,7 +351,8 @@ class TimesViewModelTest {
             geocoderHelper = geocoderHelper,
             widgetUpdater = widgetUpdater,
             displayPreferences = displayPreferences,
-            ioDispatcher = testDispatcher
+            ioDispatcher = testDispatcher,
+            uiEffects = UiEffectsCoordinator()
         )
 
         viewModel.uiState.test {
@@ -381,7 +390,8 @@ class TimesViewModelTest {
             geocoderHelper = geocoderHelper,
             widgetUpdater = widgetUpdater,
             displayPreferences = displayPreferences,
-            ioDispatcher = testDispatcher
+            ioDispatcher = testDispatcher,
+            uiEffects = UiEffectsCoordinator()
         )
 
         viewModel.uiState.test {

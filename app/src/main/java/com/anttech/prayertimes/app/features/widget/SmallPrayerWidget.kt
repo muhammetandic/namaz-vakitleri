@@ -1,8 +1,6 @@
 package com.anttech.prayertimes.features.widget
 
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
 import androidx.glance.GlanceId
@@ -12,9 +10,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
 import androidx.glance.layout.fillMaxSize
-import com.anttech.prayertimes.MainActivity
 import com.anttech.prayertimes.R
-import java.time.format.DateTimeFormatter
 
 /**
  * 2x2 Minimal Ana Ekran Widget'ı.
@@ -71,14 +67,6 @@ private val SmallSlots = intArrayOf(
     R.id.slot_0, R.id.slot_1, R.id.slot_2, R.id.slot_3, R.id.slot_4, R.id.slot_5
 )
 
-internal fun openAppPendingIntent(context: Context): PendingIntent =
-    PendingIntent.getActivity(
-        context,
-        0,
-        Intent(context, MainActivity::class.java),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    )
-
 private fun buildSmallViews(context: Context, model: WidgetTimesModel?): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_small_content)
     views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent(context))
@@ -93,24 +81,16 @@ private fun buildSmallViews(context: Context, model: WidgetTimesModel?): RemoteV
 
     views.setTextViewText(R.id.city, model.city)
 
-    val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
-    model.entries.forEachIndexed { index, entry ->
-        val name = entry.type.turkishName
-        val time = entry.time.format(timeFormat)
-
-        views.setTextViewText(SmallNameNormal[index], name)
-        views.setTextViewText(SmallTimeNormal[index], time)
-        views.setTextViewText(SmallNameActive[index], name)
-        views.setTextViewText(SmallTimeActive[index], time)
-
-        if (entry.isActive) {
-            views.setViewVisibility(SmallRowNormal[index], View.GONE)
-            views.setViewVisibility(SmallRowActive[index], View.VISIBLE)
-        } else {
-            views.setViewVisibility(SmallRowNormal[index], View.VISIBLE)
-            views.setViewVisibility(SmallRowActive[index], View.GONE)
-        }
-    }
+    WidgetRenderer.renderPrayerEntries(
+        views = views,
+        entries = model.entries,
+        nameNormal = SmallNameNormal,
+        timeNormal = SmallTimeNormal,
+        nameActive = SmallNameActive,
+        timeActive = SmallTimeActive,
+        cellNormal = SmallRowNormal,
+        cellActive = SmallRowActive,
+    )
 
     return views
 }

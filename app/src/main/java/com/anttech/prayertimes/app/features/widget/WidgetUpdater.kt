@@ -1,7 +1,10 @@
 package com.anttech.prayertimes.features.widget
 
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import com.anttech.prayertimes.MainActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -36,3 +39,12 @@ class WidgetUpdater @Inject constructor(
             manager.getGlanceIds(LargePrayerWidget::class.java).isNotEmpty()
     }
 }
+
+/** Widget'dan uygulamayı açmak için ortak pending intent. */
+internal fun openAppPendingIntent(context: Context): PendingIntent =
+    PendingIntent.getActivity(
+        context,
+        0,
+        Intent(context, MainActivity::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )

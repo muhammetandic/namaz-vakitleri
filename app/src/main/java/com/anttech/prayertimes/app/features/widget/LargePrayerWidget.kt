@@ -99,23 +99,16 @@ private fun buildLargeViews(context: Context, model: WidgetTimesModel?): RemoteV
         true
     )
 
-    model.entries.forEachIndexed { index, entry ->
-        val name = entry.type.turkishName
-        val time = entry.time.format(timeFormat)
-
-        views.setTextViewText(LargeNameNormal[index], name)
-        views.setTextViewText(LargeTimeNormal[index], time)
-        views.setTextViewText(LargeNameActive[index], name)
-        views.setTextViewText(LargeTimeActive[index], time)
-
-        if (entry.isActive) {
-            views.setViewVisibility(LargeCellNormal[index], View.GONE)
-            views.setViewVisibility(LargeCellActive[index], View.VISIBLE)
-        } else {
-            views.setViewVisibility(LargeCellNormal[index], View.VISIBLE)
-            views.setViewVisibility(LargeCellActive[index], View.GONE)
-        }
-    }
+    WidgetRenderer.renderPrayerEntries(
+        views = views,
+        entries = model.entries,
+        nameNormal = LargeNameNormal,
+        timeNormal = LargeTimeNormal,
+        nameActive = LargeNameActive,
+        timeActive = LargeTimeActive,
+        cellNormal = LargeCellNormal,
+        cellActive = LargeCellActive,
+    )
 
     return views
 }
