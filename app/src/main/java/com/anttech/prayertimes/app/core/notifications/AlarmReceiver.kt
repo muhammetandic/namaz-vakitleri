@@ -100,7 +100,8 @@ class AlarmReceiver : BroadcastReceiver() {
         val message = intent.getStringExtra(AndroidAlarmScheduler.EXTRA_MESSAGE)
             ?: "${prayerType?.turkishName ?: "Vakit"} vakti girdi."
 
-        val mode = prayerAlertPolicy.modeFor(sound)
+        val respectSilentMode = soundPreferencesRepository.respectSilentMode.first()
+        val mode = prayerAlertPolicy.modeFor(sound, respectSilentMode)
 
         // Ses çalınacaksa ve vakit için gecikme tanımlıysa ikinci aşama alarm kur.
         if (mode == PrayerAlertMode.SOUND_ONLY &&

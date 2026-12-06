@@ -15,6 +15,10 @@ interface SoundPreferencesRepository {
     fun getDelayMinutesForPrayer(prayerType: PrayerType): Flow<Int>
     suspend fun saveDelayMinutesForPrayer(prayerType: PrayerType, minutes: Int)
 
+    /** Telefon sessize alınmışsa vakit sesinin çalınmasını engeller. Varsayılan true. */
+    val respectSilentMode: Flow<Boolean>
+    suspend fun setRespectSilentMode(enabled: Boolean)
+
     /**
      * Sahur uyandırma alarmı için seçilen ses.
      * null ise imsak vakti sesi kullanılır.

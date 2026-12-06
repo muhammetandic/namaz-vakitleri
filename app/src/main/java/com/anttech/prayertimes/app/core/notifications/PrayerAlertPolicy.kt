@@ -28,8 +28,13 @@ class PrayerAlertPolicy(
         audioManager?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
     })
 
-    fun modeFor(soundOption: SoundOption): PrayerAlertMode = when {
+    /**
+     * [respectSilentMode] true ise telefon sessiz/titreşimdeyken sessizliğin saygılandırılır
+     * ve yalnızca metin bildirimi gönderilir. Varsayılan true.
+     */
+    fun modeFor(soundOption: SoundOption, respectSilentMode: Boolean = true): PrayerAlertMode = when {
         soundOption is SoundOption.Silent || soundOption is SoundOption.VibrateOnly -> PrayerAlertMode.TEXT_ONLY
+        respectSilentMode && ringerModeProvider() != AudioManager.RINGER_MODE_NORMAL -> PrayerAlertMode.TEXT_ONLY
         ringerModeProvider() == AudioManager.RINGER_MODE_NORMAL -> PrayerAlertMode.SOUND_ONLY
         else -> PrayerAlertMode.TEXT_ONLY
     }

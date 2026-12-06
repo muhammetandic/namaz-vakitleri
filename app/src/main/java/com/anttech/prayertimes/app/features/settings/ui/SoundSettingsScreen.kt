@@ -204,6 +204,13 @@ private fun SoundOverviewContent(
             )
         }
         item {
+            RespectSilentModeCard(
+                enabled = state.respectSilentMode,
+                scale = scale,
+                onToggle = { onIntent(SoundSettingsIntent.SetRespectSilentMode(it)) }
+            )
+        }
+        item {
             SahurAlarmCard(
                 enabled = state.sahurAlarmEnabled,
                 minutesBefore = state.sahurAlarmMinutesBefore,
@@ -561,6 +568,56 @@ private fun AppVolumeCard(
                     inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f),
                     inactiveTickColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f)
                 )
+            )
+        }
+    }
+}
+
+@Composable
+private fun RespectSilentModeCard(
+    enabled: Boolean,
+    scale: Float,
+    onToggle: (Boolean) -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("respect_silent_mode_card"),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        ),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Telefon sessizdeyken sessiz alarm",
+                    fontSize = (16 * scale).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(1.dp))
+                Text(
+                    text = "Telefon sessiz veya titreşim modunda iken sesli vakit uyarısı çalınmaz, yalnızca metin bildirimi gösterilir.",
+                    fontSize = (11.5f * scale).sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = enabled,
+                onCheckedChange = onToggle,
+                modifier = Modifier.testTag("respect_silent_mode_switch")
             )
         }
     }

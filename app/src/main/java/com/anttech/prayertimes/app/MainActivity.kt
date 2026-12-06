@@ -97,6 +97,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Uygulama ekranına açıldığında çalan vakit sesini durdurur. */
+    override fun onStart() {
+        super.onStart()
+        val stopIntent = Intent(this, AdhanPlaybackService::class.java).apply {
+            action = AdhanPlaybackService.ACTION_STOP
+        }
+        startService(stopIntent)
+    }
+
     /** Tek seferlik olaylar Activity yaşam döngüsüne bağlı olarak toplanır. */
     private fun collectUiEffects() {
         lifecycleScope.launch {

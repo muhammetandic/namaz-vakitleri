@@ -12,6 +12,7 @@ data class SoundSettingsUiState(
     val prayerDelays: Map<PrayerType, Int> = emptyMap(),
     val globalVolume: Float = SoundPreferencesRepository.DEFAULT_VOLUME,
     val delayOptionsMinutes: List<Int> = SoundPreferencesRepository.DELAY_OPTIONS_MINUTES,
+    val respectSilentMode: Boolean = true,
     val availableBuiltInSounds: List<SoundOption> = SoundOption.DEFAULT_BUILT_IN_SOUNDS,
     val currentlyPlayingSoundId: String? = null,
     val currentlyPlayingTargetId: String? = null,
@@ -36,6 +37,9 @@ sealed interface SoundSettingsIntent {
 
     /** Uygulama içi genel ses seviyesi (0f..1f); sistem sesinden bağımsızdır. */
     data class SetGlobalVolume(val volume: Float) : SoundSettingsIntent
+
+    /** Telefon sessize alınmışsa sesli alarmın engellenmesini aç/kapat. Varsayılan true. */
+    data class SetRespectSilentMode(val enabled: Boolean) : SoundSettingsIntent
 
     /** Vakit sesi gecikmesi. [prayerType] null ise tüm vakitlere uygulanır. */
     data class SelectDelay(val prayerType: PrayerType?, val minutes: Int) : SoundSettingsIntent

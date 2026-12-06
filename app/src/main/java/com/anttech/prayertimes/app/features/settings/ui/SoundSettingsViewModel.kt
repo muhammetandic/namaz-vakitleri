@@ -56,6 +56,7 @@ class SoundSettingsViewModel @Inject constructor(
         loadSoundsForPrayers()
         loadDelaysForPrayers()
         loadGlobalVolume()
+        loadRespectSilentMode()
         loadSahurAlarmPreferences()
         loadSahurAlarmSound()
         viewModelScope.launch {
@@ -90,6 +91,14 @@ class SoundSettingsViewModel @Inject constructor(
         viewModelScope.launch(dispatcher) {
             repository.globalVolume.collect { volume ->
                 _uiState.update { it.copy(globalVolume = volume) }
+            }
+        }
+    }
+
+    private fun loadRespectSilentMode() {
+        viewModelScope.launch(dispatcher) {
+            repository.respectSilentMode.collect { enabled ->
+                _uiState.update { it.copy(respectSilentMode = enabled) }
             }
         }
     }
@@ -141,6 +150,7 @@ class SoundSettingsViewModel @Inject constructor(
                 handleCustomAudioPicked(intent.prayerType, intent.uriString, intent.displayName)
             }
             is SoundSettingsIntent.SetGlobalVolume -> setGlobalVolume(intent.volume)
+            is SoundSettingsIntent.SetRespectSilentMode -> setRespectSilentMode(intent.enabled)
             is SoundSettingsIntent.SelectDelay -> selectDelay(intent.prayerType, intent.minutes)
             is SoundSettingsIntent.ToggleSahurAlarm -> toggleSahurAlarm()
             is SoundSettingsIntent.SetSahurAlarmMinutes -> setSahurAlarmMinutes(intent.minutes)
@@ -189,6 +199,13 @@ class SoundSettingsViewModel @Inject constructor(
         audioPlayerManager.setVolume(coerced)
         viewModelScope.launch(dispatcher) {
             repository.setGlobalVolume(coerced)
+        }
+    }
+
+    private fun setRespectSilentMode(enabled: Boolean) {
+        _uiState.update { it.copy(respectSilentMode = enabled) }
+        viewModelScope.launch(dispatcher) {
+            repository.setRespectSilentMode(enabled)
         }
     }
 

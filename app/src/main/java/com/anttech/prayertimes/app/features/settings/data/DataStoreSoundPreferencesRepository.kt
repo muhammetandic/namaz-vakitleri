@@ -5,6 +5,7 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -62,6 +63,16 @@ class DataStoreSoundPreferencesRepository(
     override suspend fun setGlobalVolume(volume: Float) {
         context.soundDataStore.edit { preferences ->
             preferences[GLOBAL_VOLUME_KEY] = (volume.coerceIn(0f, 1f) * 100).toInt()
+        }
+    }
+
+    override val respectSilentMode: Flow<Boolean> = safeData.map { preferences ->
+        preferences[RESPECT_SILENT_MODE_KEY] ?: true
+    }
+
+    override suspend fun setRespectSilentMode(enabled: Boolean) {
+        context.soundDataStore.edit { preferences ->
+            preferences[RESPECT_SILENT_MODE_KEY] = enabled
         }
     }
 
@@ -159,5 +170,6 @@ class DataStoreSoundPreferencesRepository(
     private companion object {
         val GLOBAL_VOLUME_KEY = intPreferencesKey("global_volume")
         val SAHUR_ALARM_SOUND_KEY = stringPreferencesKey("sahur_alarm_sound")
+        val RESPECT_SILENT_MODE_KEY = booleanPreferencesKey("respect_silent_mode")
     }
 }

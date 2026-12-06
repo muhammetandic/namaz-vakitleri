@@ -188,10 +188,11 @@ class AdhanPlaybackService : Service() {
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
             .setContentText("Ses çalıyor")
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setOngoing(true)
             .setSilent(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(contentIntent)
             .addAction(0, "Durdur", stopPendingIntent)
             .build()
@@ -204,11 +205,12 @@ class AdhanPlaybackService : Service() {
         val channel = NotificationChannel(
             CHANNEL_ID,
             "Vakit Sesi Çalma",
-            NotificationManager.IMPORTANCE_LOW
+            NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Vakit sesi çalarken görünen sessiz bildirim"
+            description = "Vakit sesi çalarken görünen bildirim; kilit ekranında da Durdur butonuyle görünür"
             setSound(null, null)
             enableVibration(false)
+            lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
         }
         manager.createNotificationChannel(channel)
     }
