@@ -104,7 +104,7 @@ fun SettingsScreen(
                     SettingsItem(
                         icon = Icons.Default.Headphones,
                         title = "Ezan ve Sesler",
-                        description = "Vakitlere özel sesleri seçin",
+                        description = "Vakit sesleri, gecikme ve sessiz mod seçenekleri",
                         scale = scale,
                         modifier = Modifier.testTag("settings_sounds"),
                         onClick = onSoundSettingsClick
