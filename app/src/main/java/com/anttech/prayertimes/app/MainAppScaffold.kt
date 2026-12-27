@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
@@ -62,12 +63,16 @@ fun MainAppScaffold(
                             Text(
                                 text = topBarConfig?.title.orEmpty(),
                                 fontSize = (20 * scale).sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = topBarConfig?.subtitle.orEmpty(),
                                 fontSize = (12 * scale).sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     },
@@ -146,7 +151,9 @@ fun MainAppScaffold(
         NavHost(
             navController = navController,
             startDestination = NavDestination.Times.route,
-            modifier = Modifier.padding(innerPadding)
+            // Primary tabs rely on the outer scaffold's top/bottom bars; full-screen
+            // routes (settings) own their Scaffold and handle system insets themselves.
+            modifier = if (isPrimaryTab) Modifier.padding(innerPadding) else Modifier
         ) {
             composable(NavDestination.Times.route) {
                 routeContent(NavDestination.Times.route, navController, topBarController)
