@@ -54,7 +54,6 @@ class AdhanPlaybackService : Service() {
             return START_NOT_STICKY
         }
 
-        val title = intent.getStringExtra(EXTRA_TITLE) ?: "Namaz Vakti"
         val volume = intent.getFloatExtra(EXTRA_VOLUME, 0.8f).coerceIn(0f, 1f)
         playbackIntent = intent
 
@@ -62,13 +61,13 @@ class AdhanPlaybackService : Service() {
         // "ses çalıyor" bildirimi birbirinin üzerine yazmaz ve metin bildirimleriyle
         // (alarm kimlikleri) çakışmaz.
         val alarmId = intent.getIntExtra(EXTRA_ALARM_ID, 0)
-        val newNotificationId = PLAYBACK_NOTIFICATION_BASE + (alarmId % PLAYBACK_NOTIFICATION_RANGE)
+        val newNotificationId = notificationIdFor(alarmId)
         if (newNotificationId != notificationId && hasForegroundNotification) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         }
         notificationId = newNotificationId
 
-        startForeground(notificationId, buildNotification(title))
+        startForeground(notificationId, buildNotification(intent, alarmId))
         hasForegroundNotification = true
         play(uri, volume)
 
@@ -163,51 +162,91 @@ class AdhanPlaybackService : Service() {
         }
     }
 
-    private fun buildNotification(title: String): android.app.Notification {
+    private fun buildNotification(intent: Intent, alarmId: Int): android.app.Notification {
         createChannel()
+
+        val title = intent.getStringExtra(EXTRA_TITLE) ?: "Namaz Vakti"
+        val message = intent.getStringExtra(EXTRA_MESSAGE) ?: "Vakit girdi."
+        val prayerType = intent.getStringExtra(EXTRA_PRAYER_TYPE) ?: ""
+        val originalTrigger = intent.getStringExtra(EXTRA_ORIGINAL_TRIGGER)
+        val isPreAlarm = intent.getBooleanExtra(EXTRA_IS_PRE_ALARM, false)
 
         val stopIntent = Intent(this, AdhanPlaybackService::class.java).apply {
             action = ACTION_STOP
         }
         val stopPendingIntent = PendingIntent.getService(
             this,
-            1,
+            REQUEST_STOP,
             stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val contentIntent = PendingIntent.getActivity(
+        // Tam ekran alarm ekranı: ekran kapalı/kilitliyken açılır, ekran açıkken
+        // bildirime dokununca büyük Durdur butonlu ekranı açar.
+        val alarmIntent = Intent(this, SahurAlarmActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(SahurAlarmActionReceiver.EXTRA_ALARM_ID, alarmId)
+            putExtra(SahurAlarmActionReceiver.EXTRA_PRAYER_TYPE, prayerType)
+            putExtra(SahurAlarmActionReceiver.EXTRA_TITLE, title)
+            putExtra(SahurAlarmActionReceiver.EXTRA_MESSAGE, message)
+            putExtra(SahurAlarmActionReceiver.EXTRA_ORIGINAL_TRIGGER, originalTrigger)
+            putExtra(SahurAlarmActionReceiver.EXTRA_IS_PRE_ALARM, isPreAlarm)
+        }
+        val fullScreenPendingIntent = PendingIntent.getActivity(
             this,
-            2,
-            Intent(this, com.anttech.prayertimes.MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            REQUEST_FULL_SCREEN + alarmId,
+            alarmIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
-            .setContentText("Ses çalıyor")
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setFullScreenIntent(fullScreenPendingIntent, true)
+            .setAutoCancel(false)
             .setOngoing(true)
             .setSilent(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setContentIntent(contentIntent)
-            .addAction(0, "Durdur", stopPendingIntent)
-            .build()
+            .setContentIntent(fullScreenPendingIntent)
+            .addAction(android.R.drawable.ic_media_pause, "Durdur", stopPendingIntent)
+
+        if (isPreAlarm) {
+            val snoozeIntent = Intent(this, SahurAlarmActionReceiver::class.java).apply {
+                action = SahurAlarmActionReceiver.ACTION_SNOOZE
+                putExtra(SahurAlarmActionReceiver.EXTRA_ALARM_ID, alarmId)
+                putExtra(SahurAlarmActionReceiver.EXTRA_PRAYER_TYPE, prayerType)
+                putExtra(SahurAlarmActionReceiver.EXTRA_TITLE, title)
+                putExtra(SahurAlarmActionReceiver.EXTRA_MESSAGE, message)
+                putExtra(SahurAlarmActionReceiver.EXTRA_ORIGINAL_TRIGGER, originalTrigger)
+            }
+            val snoozePendingIntent = PendingIntent.getBroadcast(
+                this,
+                REQUEST_SNOOZE + alarmId,
+                snoozeIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(android.R.drawable.ic_media_next, "5 dk Ertele", snoozePendingIntent)
+        }
+
+        return builder.build()
     }
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        // Kanal önem derecesi sonradan değiştirilemez; eski düşük önemli kanalı temizle.
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_ID)
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Vakit Sesi Çalma",
+            "Vakit Alarmı",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Vakit sesi çalarken görünen bildirim; kilit ekranında da Durdur butonuyle görünür"
+            description = "Vakit alarmı; ses çalarken kilit ekranında tam ekran ve Durdur butonuyla görünür"
             setSound(null, null)
             enableVibration(false)
             lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
@@ -232,10 +271,20 @@ class AdhanPlaybackService : Service() {
         const val EXTRA_MESSAGE = "extra_message"
         const val EXTRA_ALARM_ID = "extra_alarm_id"
         const val EXTRA_VIBRATION_ENABLED = "extra_vibration_enabled"
-        private const val CHANNEL_ID = "adhan_playback_v1"
+        const val EXTRA_PRAYER_TYPE = "extra_prayer_type"
+        const val EXTRA_ORIGINAL_TRIGGER = "extra_original_trigger"
+        const val EXTRA_IS_PRE_ALARM = "extra_is_pre_alarm"
+        private const val CHANNEL_ID = "adhan_playback_v2"
+        private const val LEGACY_CHANNEL_ID = "adhan_playback_v1"
+        private const val REQUEST_STOP = 1
+        private const val REQUEST_FULL_SCREEN = 2_000
+        private const val REQUEST_SNOOZE = 1_000
         /** Vakit alarm kimlikleri bu aralığın altında kalır (~20 bin). */
         private const val PLAYBACK_NOTIFICATION_BASE = 1_000_000
         private const val PLAYBACK_NOTIFICATION_RANGE = 100_000
         private const val NOTIFICATION_ID = PLAYBACK_NOTIFICATION_BASE
+
+        fun notificationIdFor(alarmId: Int): Int =
+            PLAYBACK_NOTIFICATION_BASE + (alarmId % PLAYBACK_NOTIFICATION_RANGE)
     }
 }

@@ -48,7 +48,9 @@ fun PermissionsScreen(
     onOpenAppSettings: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
-    fontSizeMultiplier: Float = 1f
+    fontSizeMultiplier: Float = 1f,
+    fullScreenIntentGranted: Boolean = true,
+    onOpenFullScreenIntentSettings: () -> Unit = {}
 ) {
     val scale = fontSizeMultiplier
 
@@ -128,6 +130,18 @@ fun PermissionsScreen(
                         statusTestTag = "permission_exact_alarm_status",
                         scale = scale,
                         onAction = onOpenExactAlarmSettings
+                    )
+                    SettingsDivider()
+                    PermissionRow(
+                        icon = Icons.Default.Alarm,
+                        title = "Tam ekran alarm",
+                        description = "Ekran kapalıyken alarm ekranının açılması için",
+                        granted = fullScreenIntentGranted,
+                        actionLabel = "Ayarları Aç",
+                        testTag = "permission_full_screen_row",
+                        statusTestTag = "permission_full_screen_status",
+                        scale = scale,
+                        onAction = onOpenFullScreenIntentSettings
                     )
                 }
             }
@@ -281,6 +295,8 @@ fun PermissionsRoute(
         rememberPermissionState(::hasNotificationPermission)
     val locationGranted: MutableState<Boolean> = rememberPermissionState(::hasLocationPermission)
     val exactAlarmsGranted: MutableState<Boolean> = rememberPermissionState(::canScheduleExactAlarms)
+    val fullScreenIntentGranted: MutableState<Boolean> =
+        rememberPermissionState(::canUseFullScreenIntent)
 
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -316,7 +332,9 @@ fun PermissionsRoute(
         onOpenExactAlarmSettings = { openExactAlarmSettings(context) },
         onOpenAppSettings = { openAppSettings(context) },
         onBackClick = onBackClick,
-        fontSizeMultiplier = fontSizeMultiplier
+        fontSizeMultiplier = fontSizeMultiplier,
+        fullScreenIntentGranted = fullScreenIntentGranted.value,
+        onOpenFullScreenIntentSettings = { openFullScreenIntentSettings(context) }
     )
 }
 

@@ -19,8 +19,8 @@ import java.time.LocalDateTime
 import javax.inject.Inject
 
 /**
- * Sahur alarmı bildirim aksiyonlarını işler (Durdur, 5 dk Ertele).
- * Sadece sahur alarmı (isPreAlarm=true) için kullanılır.
+ * Vakit alarmı bildirim ve tam ekran aksiyonlarını işler (Durdur, 5 dk Ertele).
+ * Tam ekran alarm ekranından gelen Durdur/Ertele yayınlarını dinler.
  */
 @AndroidEntryPoint
 class SahurAlarmActionReceiver : BroadcastReceiver() {
@@ -39,14 +39,16 @@ class SahurAlarmActionReceiver : BroadcastReceiver() {
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_MESSAGE = "extra_message"
         const val EXTRA_ORIGINAL_TRIGGER = "extra_original_trigger"
+        const val EXTRA_IS_PRE_ALARM = "extra_is_pre_alarm"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
         val alarmId = intent.getIntExtra(EXTRA_ALARM_ID, -1)
         val prayerTypeName = intent.getStringExtra(EXTRA_PRAYER_TYPE)
-        val title = intent.getStringExtra(EXTRA_TITLE) ?: "Sahur Uyandırma"
-        val message = intent.getStringExtra(EXTRA_MESSAGE) ?: "İmsak vakti yaklaştı"
+        val title = intent.getStringExtra(EXTRA_TITLE) ?: "Namaz Vakti"
+        val message = intent.getStringExtra(EXTRA_MESSAGE) ?: "Vakit girdi."
+        val isPreAlarm = intent.getBooleanExtra(EXTRA_IS_PRE_ALARM, true)
 
         if (alarmId == -1 || action == null) return
 
@@ -56,15 +58,15 @@ class SahurAlarmActionReceiver : BroadcastReceiver() {
                 when (action) {
                     ACTION_STOP -> {
                         // Durdur: Ses servisini durdur, tekrar kurma
-                        stopSahurPlayback(context)
+                        stopAlarmPlayback(context)
                         // Bildirimi kapat
                         cancelNotification(context, alarmId)
                     }
                     ACTION_SNOOZE -> {
                         // Ertele: Mevcut çalmayı durdur, 5 dakika sonra yeni alarm kur
-                        stopSahurPlayback(context)
+                        stopAlarmPlayback(context)
                         cancelNotification(context, alarmId)
-                        scheduleSnoozeAlarm(prayerTypeName, title, message)
+                        scheduleSnoozeAlarm(prayerTypeName, title, message, isPreAlarm)
                     }
                 }
                 // Widget güncelle
@@ -77,7 +79,7 @@ class SahurAlarmActionReceiver : BroadcastReceiver() {
         }
     }
 
-    private suspend fun stopSahurPlayback(context: Context) {
+    private suspend fun stopAlarmPlayback(context: Context) {
         // AdhanPlaybackService'i durdur
         val stopIntent = Intent(context, AdhanPlaybackService::class.java).apply {
             action = AdhanPlaybackService.ACTION_STOP
@@ -91,12 +93,14 @@ class SahurAlarmActionReceiver : BroadcastReceiver() {
     private fun cancelNotification(context: Context, alarmId: Int) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.cancel(alarmId)
+        manager.cancel(AdhanPlaybackService.notificationIdFor(alarmId))
     }
 
     private suspend fun scheduleSnoozeAlarm(
         prayerTypeName: String?,
         title: String,
-        message: String
+        message: String,
+        isPreAlarm: Boolean
     ) {
         val prayerType = prayerTypeName?.let { name ->
             PrayerType.entries.firstOrNull { it.name == name }
@@ -112,7 +116,7 @@ class SahurAlarmActionReceiver : BroadcastReceiver() {
                 prayerType = prayerType,
                 title = title,
                 message = message,
-                isPreAlarm = true
+                isPreAlarm = isPreAlarm
             )
         )
     }

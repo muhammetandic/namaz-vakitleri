@@ -1,19 +1,10 @@
 package com.anttech.prayertimes.core.notifications
 
-import android.Manifest
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.util.Log
-import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import com.anttech.prayertimes.MainActivity
 import com.anttech.prayertimes.features.settings.domain.NotificationPreferencesRepository
 import com.anttech.prayertimes.features.settings.domain.SoundOption
 import com.anttech.prayertimes.features.settings.domain.SoundPreferencesRepository
@@ -127,28 +118,17 @@ class AlarmReceiver : BroadcastReceiver() {
         }
 
         when (mode) {
-            PrayerAlertMode.SOUND_ONLY -> {
-                if (isPreAlarm) {
-                    playSoundWithFullScreenNotification(
-                        context = context,
-                        sound = sound,
-                        title = title,
-                        message = message,
-                        alarmId = intent.getIntExtra(AndroidAlarmScheduler.EXTRA_ALARM_ID, 1),
-                        vibrationEnabled = vibrationEnabled,
-                        originalTrigger = intent.getStringExtra(AndroidAlarmScheduler.EXTRA_TRIGGER_DATETIME)
-                    )
-                } else {
-                    playSound(
-                        context = context,
-                        sound = sound,
-                        title = title,
-                        message = message,
-                        alarmId = intent.getIntExtra(AndroidAlarmScheduler.EXTRA_ALARM_ID, 1),
-                        vibrationEnabled = vibrationEnabled
-                    )
-                }
-            }
+            PrayerAlertMode.SOUND_ONLY -> playSound(
+                context = context,
+                sound = sound,
+                title = title,
+                message = message,
+                alarmId = intent.getIntExtra(AndroidAlarmScheduler.EXTRA_ALARM_ID, 1),
+                vibrationEnabled = vibrationEnabled,
+                prayerType = prayerType,
+                originalTrigger = intent.getStringExtra(AndroidAlarmScheduler.EXTRA_TRIGGER_DATETIME),
+                isPreAlarm = isPreAlarm
+            )
             PrayerAlertMode.TEXT_ONLY -> postTextNotification(
                 context = context,
                 alarmId = intent.getIntExtra(AndroidAlarmScheduler.EXTRA_ALARM_ID, 1),
@@ -158,139 +138,6 @@ class AlarmReceiver : BroadcastReceiver() {
             )
         }
     }
-
-    private suspend fun playSoundWithFullScreenNotification(
-        context: Context,
-        sound: SoundOption,
-        title: String,
-        message: String,
-        alarmId: Int,
-        vibrationEnabled: Boolean,
-        originalTrigger: String?
-    ) {
-        val uri = playbackUri(context, sound) ?: return
-        val volume = soundPreferencesRepository.globalVolume.first()
-
-        // 1. Ses çalma servisini başlat (ön plan servisi)
-        val playbackIntent = Intent(context, AdhanPlaybackService::class.java).apply {
-            putExtra(AdhanPlaybackService.EXTRA_URI, uri)
-            putExtra(AdhanPlaybackService.EXTRA_VOLUME, volume)
-            putExtra(AdhanPlaybackService.EXTRA_TITLE, title)
-            putExtra(AdhanPlaybackService.EXTRA_MESSAGE, message)
-            putExtra(AdhanPlaybackService.EXTRA_ALARM_ID, alarmId)
-            putExtra(AdhanPlaybackService.EXTRA_VIBRATION_ENABLED, vibrationEnabled)
-        }
-        val playbackStarted = runCatching {
-            ContextCompat.startForegroundService(context, playbackIntent)
-        }.isSuccess
-        if (!playbackStarted) {
-            postTextNotification(context, alarmId, title, message, vibrationEnabled)
-            return
-        }
-
-        // Bildirim izni yoksa tam ekran alarm gösterilemez; ses yine çalar.
-        if (!canPostNotifications(context)) return
-
-        // 2. CPU'yu açık tut; ekran açma [SahurAlarmActivity] tarafından yapılır.
-        SahurWakeLockManager.acquire(context)
-
-        // 3. Aksiyon butonları için PendingIntent'ler
-        val stopIntent = Intent(context, SahurAlarmActionReceiver::class.java).apply {
-            action = SahurAlarmActionReceiver.ACTION_STOP
-            putExtra(SahurAlarmActionReceiver.EXTRA_ALARM_ID, alarmId)
-            putExtra(SahurAlarmActionReceiver.EXTRA_PRAYER_TYPE, "IMSAK")
-            putExtra(SahurAlarmActionReceiver.EXTRA_TITLE, title)
-            putExtra(SahurAlarmActionReceiver.EXTRA_MESSAGE, message)
-            putExtra(SahurAlarmActionReceiver.EXTRA_ORIGINAL_TRIGGER, originalTrigger)
-        }
-        val stopPendingIntent = PendingIntent.getBroadcast(
-            context,
-            alarmId,
-            stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val snoozeIntent = Intent(context, SahurAlarmActionReceiver::class.java).apply {
-            action = SahurAlarmActionReceiver.ACTION_SNOOZE
-            putExtra(SahurAlarmActionReceiver.EXTRA_ALARM_ID, alarmId)
-            putExtra(SahurAlarmActionReceiver.EXTRA_PRAYER_TYPE, "IMSAK")
-            putExtra(SahurAlarmActionReceiver.EXTRA_TITLE, title)
-            putExtra(SahurAlarmActionReceiver.EXTRA_MESSAGE, message)
-            putExtra(SahurAlarmActionReceiver.EXTRA_ORIGINAL_TRIGGER, originalTrigger)
-        }
-        val snoozePendingIntent = PendingIntent.getBroadcast(
-            context,
-            alarmId + 1000,
-            snoozeIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        // 3. Full-screen intent (uygulama açma)
-        val fullScreenIntent = Intent(context, SahurAlarmActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(SahurAlarmActionReceiver.EXTRA_ALARM_ID, alarmId)
-            putExtra(SahurAlarmActionReceiver.EXTRA_TITLE, title)
-            putExtra(SahurAlarmActionReceiver.EXTRA_MESSAGE, message)
-            putExtra(SahurAlarmActionReceiver.EXTRA_ORIGINAL_TRIGGER, originalTrigger)
-        }
-        val fullScreenPendingIntent = PendingIntent.getActivity(
-            context,
-            alarmId + 2000,
-            fullScreenIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        // 4. Titreşim tercihi kanal kimliğine yansır; kanal ayarları sonradan değişmez.
-        val channelId = sahurAlarmChannelId(vibrationEnabled)
-        createSahurAlarmChannel(context, channelId, vibrationEnabled)
-
-        // 5. Full-screen notification oluştur (BigTextStyle ile genişletilmiş)
-        val bigTextStyle = NotificationCompat.BigTextStyle().bigText(message)
-        val notification = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle(title)
-            .setContentText(message)
-            .setStyle(bigTextStyle)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setFullScreenIntent(fullScreenPendingIntent, true)
-            .setAutoCancel(false)
-            .setOngoing(true)
-            .setContentIntent(fullScreenPendingIntent)
-            .addAction(android.R.drawable.ic_media_pause, "Durdur", stopPendingIntent)
-            .addAction(android.R.drawable.ic_media_next, "5 dk Ertele", snoozePendingIntent)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .build()
-
-        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        notificationManager.notify(alarmId, notification)
-    }
-
-    private fun createSahurAlarmChannel(
-        context: Context,
-        channelId: String,
-        vibrationEnabled: Boolean
-    ) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (manager.getNotificationChannel(channelId) != null) return
-        val channel = NotificationChannel(
-            channelId,
-            if (vibrationEnabled) "Sahur Alarmı" else "Sahur Alarmı (titreşimsiz)",
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = "Sahur uyandırma alarmı (kilit ekranında gösterilir)"
-            enableVibration(vibrationEnabled)
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            // Ses servis tarafından ayrı çalınır, bildirim sesi yok
-            setSound(null, null)
-            setBypassDnd(true)
-        }
-        manager.createNotificationChannel(channel)
-    }
-
-    private fun canPostNotifications(context: Context): Boolean =
-        PrayerTextNotifier.canPost(context)
 
     private suspend fun resolveSahurAlarmSound(context: Context, prayerType: PrayerType?): SoundOption {
         val sahurSound = soundPreferencesRepository.getSahurAlarmSound().first()
@@ -336,7 +183,10 @@ class AlarmReceiver : BroadcastReceiver() {
         title: String,
         message: String,
         alarmId: Int,
-        vibrationEnabled: Boolean
+        vibrationEnabled: Boolean,
+        prayerType: PrayerType?,
+        originalTrigger: String?,
+        isPreAlarm: Boolean
     ) {
         val uri = playbackUri(context, sound) ?: return
         val volume = soundPreferencesRepository.globalVolume.first()
@@ -348,6 +198,9 @@ class AlarmReceiver : BroadcastReceiver() {
             putExtra(AdhanPlaybackService.EXTRA_MESSAGE, message)
             putExtra(AdhanPlaybackService.EXTRA_ALARM_ID, alarmId)
             putExtra(AdhanPlaybackService.EXTRA_VIBRATION_ENABLED, vibrationEnabled)
+            putExtra(AdhanPlaybackService.EXTRA_PRAYER_TYPE, prayerType?.name ?: "")
+            putExtra(AdhanPlaybackService.EXTRA_ORIGINAL_TRIGGER, originalTrigger)
+            putExtra(AdhanPlaybackService.EXTRA_IS_PRE_ALARM, isPreAlarm)
         }
 
         val started = runCatching {
@@ -357,7 +210,10 @@ class AlarmReceiver : BroadcastReceiver() {
             // Ön plan servisi başlatılamazsa (ör. sistem kısıtı) sessizce yutma:
             // en azından metin bildirimi göster.
             postTextNotification(context, alarmId, title, message, vibrationEnabled)
+            return
         }
+        // Servis bildirimi tam ekran intent taşır; ekranın uyanması için CPU'yu kısa süre açık tut.
+        SahurWakeLockManager.acquire(context)
     }
 
     private fun playbackUri(context: Context, sound: SoundOption): String? = when (sound) {
@@ -379,14 +235,9 @@ class AlarmReceiver : BroadcastReceiver() {
         PrayerTextNotifier.post(context, alarmId, title, message, vibrationEnabled)
     }
 
-    private fun sahurAlarmChannelId(vibrationEnabled: Boolean): String =
-        if (vibrationEnabled) SAHUR_ALARM_CHANNEL_VIBRATE else SAHUR_ALARM_CHANNEL_QUIET
-
     companion object {
         const val TEXT_CHANNEL_VIBRATE = PrayerTextNotifier.CHANNEL_VIBRATE
         const val TEXT_CHANNEL_QUIET = PrayerTextNotifier.CHANNEL_QUIET
-        const val SAHUR_ALARM_CHANNEL_VIBRATE = "namaz_sahur_alarm_v1"
-        const val SAHUR_ALARM_CHANNEL_QUIET = "namaz_sahur_alarm_q1"
         // Uygulama açılışında da temizlenir (bkz. NamazVaktiApplication).
         const val LEGACY_CHANNEL_PREFIX = "namaz_vakti_"
     }

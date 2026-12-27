@@ -10,14 +10,17 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 
-/** Full-screen sahur alarm controls, shown above the lock screen. */
+/** Full-screen prayer alarm controls, shown above the lock screen. */
 class SahurAlarmActivity : ComponentActivity() {
 
     private var alarmId: Int = -1
-    private var alarmTitle: String = "Sahur Uyandırma"
-    private var alarmMessage: String = "İmsak vakti yaklaştı"
+    private var alarmTitle: String = "Namaz Vakti"
+    private var alarmMessage: String = "Vakit girdi."
     private var originalTrigger: String? = null
+    private var prayerTypeName: String = ""
+    private var isPreAlarm: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,12 +34,22 @@ class SahurAlarmActivity : ComponentActivity() {
                     WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
             )
         }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         alarmId = intent.getIntExtra(SahurAlarmActionReceiver.EXTRA_ALARM_ID, -1)
-        alarmTitle = intent.getStringExtra(SahurAlarmActionReceiver.EXTRA_TITLE) ?: "Sahur Uyandırma"
+        isPreAlarm = intent.getBooleanExtra(SahurAlarmActionReceiver.EXTRA_IS_PRE_ALARM, false)
+        prayerTypeName = intent.getStringExtra(SahurAlarmActionReceiver.EXTRA_PRAYER_TYPE) ?: ""
+        alarmTitle = intent.getStringExtra(SahurAlarmActionReceiver.EXTRA_TITLE)
+            ?: if (isPreAlarm) "Sahur Uyandırma" else "Namaz Vakti"
         alarmMessage = intent.getStringExtra(SahurAlarmActionReceiver.EXTRA_MESSAGE)
-            ?: "İmsak vakti yaklaştı"
+            ?: if (isPreAlarm) "İmsak vakti yaklaştı" else "Vakit girdi."
         originalTrigger = intent.getStringExtra(SahurAlarmActionReceiver.EXTRA_ORIGINAL_TRIGGER)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                stopAlarm()
+            }
+        })
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -57,27 +70,33 @@ class SahurAlarmActivity : ComponentActivity() {
             gravity = Gravity.CENTER
             setPadding(0, 24, 0, 40)
         })
-        content.addView(actionButton("5 dk Ertele") {
-            sendAlarmAction(SahurAlarmActionReceiver.ACTION_SNOOZE, alarmId, alarmTitle, alarmMessage, originalTrigger)
-        })
         content.addView(actionButton("Durdur") {
-            sendAlarmAction(SahurAlarmActionReceiver.ACTION_STOP, alarmId, alarmTitle, alarmMessage, originalTrigger)
+            stopAlarm()
         })
+        if (isPreAlarm) {
+            content.addView(actionButton("5 dk Ertele") {
+                sendAlarmAction(SahurAlarmActionReceiver.ACTION_SNOOZE)
+            })
+        }
         setContentView(content)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
-            sendAlarmAction(SahurAlarmActionReceiver.ACTION_STOP, alarmId, alarmTitle, alarmMessage, originalTrigger)
+            stopAlarm()
             return true
         }
         return super.onKeyDown(keyCode, event)
     }
 
+    private fun stopAlarm() {
+        sendAlarmAction(SahurAlarmActionReceiver.ACTION_STOP)
+    }
+
     private fun actionButton(label: String, onClick: () -> Unit) = Button(this).apply {
         text = label
-        textSize = 20f
-        minHeight = (64 * resources.displayMetrics.density).toInt()
+        textSize = 22f
+        minHeight = (72 * resources.displayMetrics.density).toInt()
         setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -85,21 +104,16 @@ class SahurAlarmActivity : ComponentActivity() {
         ).apply { bottomMargin = 16 }
     }
 
-    private fun sendAlarmAction(
-        action: String,
-        alarmId: Int,
-        title: String,
-        message: String,
-        originalTrigger: String?
-    ) {
+    private fun sendAlarmAction(action: String) {
         if (alarmId >= 0) {
             sendBroadcast(Intent(this, SahurAlarmActionReceiver::class.java).apply {
                 this.action = action
                 putExtra(SahurAlarmActionReceiver.EXTRA_ALARM_ID, alarmId)
-                putExtra(SahurAlarmActionReceiver.EXTRA_PRAYER_TYPE, "IMSAK")
-                putExtra(SahurAlarmActionReceiver.EXTRA_TITLE, title)
-                putExtra(SahurAlarmActionReceiver.EXTRA_MESSAGE, message)
+                putExtra(SahurAlarmActionReceiver.EXTRA_PRAYER_TYPE, prayerTypeName)
+                putExtra(SahurAlarmActionReceiver.EXTRA_TITLE, alarmTitle)
+                putExtra(SahurAlarmActionReceiver.EXTRA_MESSAGE, alarmMessage)
                 putExtra(SahurAlarmActionReceiver.EXTRA_ORIGINAL_TRIGGER, originalTrigger)
+                putExtra(SahurAlarmActionReceiver.EXTRA_IS_PRE_ALARM, isPreAlarm)
             })
         }
         finish()

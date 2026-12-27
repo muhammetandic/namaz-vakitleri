@@ -32,4 +32,15 @@ class AdhanPlaybackFallbackTest {
         assertThat(AdhanPlaybackFallback.message(intent)).isNotEmpty()
         assertThat(AdhanPlaybackFallback.vibrationEnabled(intent)).isTrue()
     }
+
+    @Test
+    fun `playback notification id is derived from alarm id without colliding with alarm notification`() {
+        val first = AdhanPlaybackService.notificationIdFor(9876)
+        val second = AdhanPlaybackService.notificationIdFor(9877)
+
+        assertThat(first).isNotEqualTo(9876)
+        assertThat(second).isNotEqualTo(first)
+        assertThat(first).isEqualTo(1_009_876)
+        assertThat(second).isEqualTo(1_009_877)
+    }
 }
